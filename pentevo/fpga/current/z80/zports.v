@@ -305,6 +305,7 @@ module zports
   assign sd2cs_n = spi_cs_n[2];
 `ifdef ESP32_SPI
   reg esp_ft_spi_dis_r = 1'b0;
+  reg espcs_armed;
   assign esp_ft_spi_dis = esp_ft_spi_dis_r;
   assign espcs_n = spi_cs_n[3];
 `endif
@@ -673,6 +674,7 @@ module zports
 `ifdef ESP32_SPI
       esp_ft_spi_dis_r <= 1'b0;
       espcs_int <= 1'b0;
+      espcs_armed <= 1'b0;
 `endif
 
     end
@@ -680,8 +682,14 @@ module zports
     else
     begin
 `ifdef ESP32_SPI
-      if (esp_ft_spi_dis && !espcs_in)
-        espcs_int <= 1'b1;
+      // Arm only after CS has been sampled HIGH under ESP ownership.
+      if (esp_ft_spi_dis)
+      begin
+        if (espcs_in)
+          espcs_armed <= 1'b1;
+        else if (espcs_armed)
+          espcs_int <= 1'b1;
+      end
 `endif
 
       if (sdcfg_wr)
@@ -693,6 +701,7 @@ module zports
         begin
           esp_ft_spi_dis_r <= din[7];  // 1 - FT/ESP SPI dis, 0 - en
           espcs_int <= 1'b0;           // reset int
+          espcs_armed <= 1'b0;         // wait for a new HIGH
         end
 `endif
       end
